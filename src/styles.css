@@ -340,6 +340,16 @@ legend { padding: 0 0 8px; font-size: .9rem; font-weight: 650; }
 }
 
 @media (max-width: 360px) {
-  .home-shell .top-nav { gap: 3px; }
-  .home-shell .nav-link { font-size: .67rem; font-weight: 600; white-space: nowrap; }
+  .home-shell .top-nav {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1fr 1.1fr .8fr;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .home-shell .nav-link {
+    min-inline-size: 0;
+    font-size: .69rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
 }
