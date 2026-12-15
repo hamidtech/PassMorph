@@ -129,6 +129,22 @@ test('prerendered pages expose canonical metadata, valid navigation and HTTP 404
   }
 })
 
+test('waits for the browser app before enabling prerendered form fields', async ({ page }) => {
+  let release: () => void = () => undefined
+  const waitForRelease = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/assets/index-*.js', async (route) => {
+    await waitForRelease
+    await route.continue()
+  })
+  try {
+    await page.goto('/pattern-lab/', { waitUntil: 'commit' })
+    await expect(page.getByLabel('Base pattern')).toBeDisabled()
+  } finally {
+    release()
+  }
+  await expect(page.getByLabel('Base pattern')).toBeEnabled()
+})
+
 test('supports keyboard navigation, persisted themes, and mobile layouts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
   await page.emulateMedia({ colorScheme: 'light' })

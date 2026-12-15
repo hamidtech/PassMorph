@@ -32,7 +32,7 @@ function getInitialTheme(): Theme {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-function App({ pathname }: { pathname: string }) {
+function App({ pathname, staticMarkup = false }: { pathname: string; staticMarkup?: boolean }) {
   const route = getRoute(pathname)
   const [theme, setTheme] = useState(getInitialTheme)
   const [consent, setConsent] = useState(() => readPreference(ANALYTICS_PREFERENCE) === 'enabled')
@@ -73,9 +73,13 @@ function App({ pathname }: { pathname: string }) {
           <span><Icon name="check" /> Free and open source</span>
         </div>}
       </section>
-      {route?.path === '/' && <Generator />}
-      {route?.path === '/pattern-lab/' && <PatternLab />}
-      {route?.path === '/analyzer/' && <Analyzer />}
+      {route && route.path !== '/security/' && route.path !== '/privacy/' && (
+        <fieldset disabled={staticMarkup}>
+          {route.path === '/' && <Generator />}
+          {route.path === '/pattern-lab/' && <PatternLab />}
+          {route.path === '/analyzer/' && <Analyzer />}
+        </fieldset>
+      )}
       {route?.path === '/security/' && <SecurityCenter />}
       {route?.path === '/privacy/' && <PrivacyPage />}
       {!route && <div className="workspace information-card"><a className="secondary-button" href="/">Back to the generator</a></div>}

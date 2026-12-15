@@ -48,7 +48,7 @@ function page(title: string, description: string, path?: string) {
     })}</script>`)
   }
   return template.replace('<!-- page metadata -->', () => meta.join('\n    '))
-    .replace('<div id="root"></div>', () => `<div id="root">${renderToString(<App pathname={path ?? '/404'} />)}</div>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${renderToString(<App pathname={path ?? '/404'} staticMarkup />)}</div>`)
 }
 
 for (const { title, description, path } of routes) {
