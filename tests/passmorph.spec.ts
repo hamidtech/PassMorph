@@ -10,7 +10,9 @@ async function open(page: Page, path = '/') {
 test('generates, hides, copies, retains, and clears password batches', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await open(page)
+  await page.getByRole('button', { name: 'Options', exact: true }).click()
   await page.getByRole('checkbox', { name: /keep session history/i }).check()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Generate password', exact: true }).click()
   const displayed = page.locator('.password-value').first()
   const secret = await displayed.innerText()
@@ -21,9 +23,12 @@ test('generates, hides, copies, retains, and clears password batches', async ({ 
   await expect(page.getByText('Copied to clipboard.')).toBeVisible()
   // The application cannot read the clipboard under its Permissions-Policy.
   await page.getByRole('button', { name: 'Regenerate password', exact: true }).click()
-  await page.getByText('Session history (1)').click()
   await page.getByRole('button', { name: 'Show results' }).click()
+  await page.getByRole('button', { name: 'Results & history' }).click()
+  await page.getByText('Session history (1)').click()
   await expect(page.locator('.history .password-value').first()).toHaveText(secret)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Results & history' })).toBeFocused()
   await page.getByRole('button', { name: 'Clear results' }).click()
   await expect(page.getByText('Results and history cleared.')).toBeVisible()
   await expect(page.locator('.password-value')).toHaveCount(0)
@@ -47,6 +52,42 @@ test('supports passphrase and PIN modes, and shows generator validation errors',
   }
   await page.getByRole('button', { name: 'Regenerate password', exact: true }).click()
   await expect(page.getByText('Select at least one character type.')).toBeVisible()
+})
+
+test('keeps the generator and footer in one viewport while batches open separately', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await open(page)
+
+  async function fitsViewport() {
+    const size = await page.evaluate(() => ({
+      bottom: Math.ceil(document.querySelector('footer')!.getBoundingClientRect().bottom),
+      height: window.innerHeight,
+      contentHeight: document.documentElement.scrollHeight,
+      contentWidth: document.documentElement.scrollWidth,
+      width: window.innerWidth,
+    }))
+    expect(size.bottom).toBeLessThanOrEqual(size.height)
+    expect(size.contentHeight).toBeLessThanOrEqual(size.height)
+    expect(size.contentWidth).toBeLessThanOrEqual(size.width)
+  }
+
+  await fitsViewport()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await fitsViewport()
+  await page.getByRole('button', { name: 'Options', exact: true }).click()
+  await page.getByLabel('Results per batch').fill('20')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Generate password', exact: true }).click()
+  await fitsViewport()
+  await page.getByRole('button', { name: 'All 20 results' }).click()
+  await expect(page.getByRole('dialog').locator('.secret-result')).toHaveCount(20)
+  await page.keyboard.press('Escape')
+  await fitsViewport()
+  await page.getByRole('button', { name: 'Passphrase', exact: true }).click()
+  await page.getByLabel('Separator', { exact: true }).selectOption('custom')
+  await fitsViewport()
+  await page.getByRole('button', { name: 'PIN', exact: true }).click()
+  await fitsViewport()
 })
 
 test('scores and clears a weak password in the analyzer', async ({ page }) => {

@@ -1,8 +1,8 @@
-export function Icon({ name }: { name: 'spark' | 'copy' | 'refresh' | 'sun' | 'moon' | 'shield' | 'check' }) {
+export function Icon({ name }: { name: 'key' | 'copy' | 'refresh' | 'sun' | 'moon' | 'shield' | 'check' }) {
   const common = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const }
   switch (name) {
-    case 'spark':
-      return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></svg>
+    case 'key':
+      return <svg {...common}><circle cx="8" cy="9" r="4" /><path d="m11 12 7 7m-3-3 2-2m0 4 2-2" /></svg>
     case 'copy':
       return <svg {...common}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
     case 'refresh':

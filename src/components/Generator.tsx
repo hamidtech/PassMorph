@@ -1,9 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { generatePassword, type PasswordOptions } from '../lib/password'
 import { generatePassphrase, generatePin, type PassphraseOptions } from '../lib/passphrase'
 import { uniqueSuggestions } from '../lib/random'
 import { track } from '../lib/analytics'
-import { Icon } from './Icon'
 import { NumberField, SecretField, SecretResult, Toggle } from './Controls'
 
 const defaultPassword: PasswordOptions = {
@@ -30,7 +29,10 @@ export function Generator() {
   const [latest, setLatest] = useState<Batch>()
   const [history, setHistory] = useState<Batch[]>([])
   const [sequence, setSequence] = useState(1)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState({ message: '', visible: false })
+  const optionsDialog = useRef<HTMLDialogElement>(null)
+  const resultsDialog = useRef<HTMLDialogElement>(null)
+  const firstResult = latest?.values[0]
 
   function updatePassword<K extends keyof PasswordOptions>(key: K, value: PasswordOptions[K]) {
     setPassword((current) => ({ ...current, [key]: value }))
@@ -54,56 +56,35 @@ export function Generator() {
       if (keepHistory && latest) setHistory([latest, ...history].slice(0, 5))
       setLatest({ id: sequence, mode, values })
       setSequence(sequence + 1)
-      setStatus(values.length === count
-        ? `Generated ${values.length} ${values.length === 1 ? 'result' : 'results'}.`
-        : `Generated ${values.length} unique results within the retry limit.`)
+      setStatus({
+        message: values.length === count
+          ? `Generated ${values.length} ${values.length === 1 ? 'result' : 'results'}.`
+          : `Generated ${values.length} unique results within the retry limit.`,
+        visible: values.length < count,
+      })
       track(mode === 'pin' ? 'generate_pin' : mode === 'passphrase' ? 'generate_passphrase' : 'generate_password')
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Generation failed.')
+      setStatus({ message: error instanceof Error ? error.message : 'Generation failed.', visible: true })
     }
   }
 
   function clear() {
     setLatest(undefined)
     setHistory([])
-    setStatus('Results and history cleared.')
+    setStatus({ message: 'Results and history cleared.', visible: true })
   }
 
-  return <section className="workspace" aria-label="Generator workspace">
+  return <section className="workspace home-workspace" aria-label="Generator workspace">
     <div className="mode-picker" role="group" aria-label="Generator type">
       {Object.entries(modes).map(([key, label]) => (
         <button type="button" key={key} aria-pressed={mode === key} onClick={() => {
           setMode(key as Mode)
-          setStatus('')
+          setStatus({ message: '', visible: false })
         }}>{label}</button>
       ))}
     </div>
     <div className="generator-card">
-      <div className="password-output">
-        <div className="panel-heading">
-          <h2>Generated results</h2>
-          {latest && <button type="button" className="secondary-button" onClick={() => setVisible(!visible)}>
-            {visible ? 'Hide results' : 'Show results'}
-          </button>}
-        </div>
-        {latest ? <div className="results-list" key={latest.id}>
-          {latest.values.map((value, index) => <SecretResult key={index} value={value}
-            label={`${modes[latest.mode]} ${index + 1}`} visible={visible} />)}
-        </div> : <p className="empty-state">Your results will appear here.</p>}
-        <div className="output-footer">
-          <span className="generation-note"><Icon name="shield" /> Generated with Web Crypto</span>
-          {(latest || history.length > 0) && <button className="secondary-button" type="button" onClick={clear}>Clear results</button>}
-        </div>
-        {history.length > 0 && <details className="history">
-          <summary>Session history ({history.length})</summary>
-          {history.map((batch) => <div className="history-batch" key={batch.id}>
-            {batch.values.map((value, index) => <SecretResult key={index} value={value}
-              label={`History batch ${batch.id}, ${modes[batch.mode]} ${index + 1}`} visible={visible} />)}
-          </div>)}
-        </details>}
-      </div>
-      <form className="settings-panel settings-stack" onSubmit={generate} autoComplete="off">
-        <h2>{modes[mode]} settings</h2>
+      <form className="settings-panel settings-stack" onSubmit={generate} autoComplete="off" aria-label={`${modes[mode]} settings`}>
         {mode === 'password' && <>
           <label className="field range-field">Password length <span>{password.length}</span>
             <input type="range" min={4} max={128} value={password.length}
@@ -114,26 +95,6 @@ export function Generator() {
               .map(([key, label]) => <Toggle key={key} checked={password[key]}
                 onChange={(value) => updatePassword(key, value)}>{label}</Toggle>)}
           </div>
-          <details className="option-details">
-            <summary>Advanced password options</summary>
-            <div className="settings-stack">
-              <Toggle checked={password.excludeAmbiguous} onChange={(value) => updatePassword('excludeAmbiguous', value)}>
-                Exclude ambiguous characters<small>I, l, 1, O, 0</small>
-              </Toggle>
-              <Toggle checked={!!password.excludeSimilar} onChange={(value) => updatePassword('excludeSimilar', value)}>
-                Exclude similar-looking characters<small>Including B/8, S/5 and Z/2</small>
-              </Toggle>
-              <SecretField label="Extra characters" visible value={password.customCharacters ?? ''} maxLength={256}
-                onChange={(value) => updatePassword('customCharacters', value)}
-                hint="Add to enabled groups or turn them all off to use only this set." />
-              <div className="field-grid">
-                <NumberField label="Minimum numbers" min={0} max={password.length} value={password.minimumNumbers ?? 0}
-                  onChange={(value) => updatePassword('minimumNumbers', value)} />
-                <NumberField label="Minimum symbols" min={0} max={password.length} value={password.minimumSymbols ?? 0}
-                  onChange={(value) => updatePassword('minimumSymbols', value)} />
-              </div>
-            </div>
-          </details>
         </>}
         {mode === 'passphrase' && <>
           <div className="field-grid">
@@ -147,23 +108,88 @@ export function Generator() {
           </div>
           {separatorMode === 'custom' && <SecretField label="Custom separator" visible value={customSeparator}
             onChange={setCustomSeparator} maxLength={8} />}
-          <Toggle checked={phrase.capitalize} onChange={(value) => updatePhrase('capitalize', value)}>Capitalize words</Toggle>
-          <Toggle checked={phrase.number} onChange={(value) => updatePhrase('number', value)}>Include a number</Toggle>
-          <Toggle checked={phrase.symbol} onChange={(value) => updatePhrase('symbol', value)}>Include a symbol</Toggle>
         </>}
         {mode === 'pin' && <>
           <NumberField label="PIN length" value={pin} min={4} max={16} onChange={setPin} />
           <p className="helper">Use PINs where the device or service limits guessing attempts.</p>
         </>}
+        <div className="generator-actions">
+          <button className="primary-button" type="submit">{latest ? 'Regenerate' : 'Generate'} {modes[mode].toLowerCase()}</button>
+          <button className="secondary-button" type="button" onClick={() => optionsDialog.current?.showModal()}>
+            Options
+          </button>
+        </div>
+        <p className={status.visible ? 'status-message' : 'visually-hidden'} role="status">{status.message}</p>
+      </form>
+      <div className="password-output">
+        <h2>Result</h2>
+        {latest && firstResult !== undefined
+          ? <SecretResult key={latest.id} value={firstResult} label={`${modes[latest.mode]} 1`}
+              visible={visible} scrollable />
+          : <p className="empty-state">Your result will appear here</p>}
+        {(latest || history.length > 0) && <div className="output-footer">
+          {latest && <button type="button" className="text-button" onClick={() => setVisible(!visible)}>
+            {visible ? 'Hide results' : 'Show results'}
+          </button>}
+          {latest && (latest.values.length > 1 || history.length > 0) &&
+            <button type="button" className="text-button" onClick={() => resultsDialog.current?.showModal()}>
+              {history.length ? 'Results & history' : `All ${latest.values.length} results`}
+            </button>}
+          <button type="button" className="text-button" onClick={clear}>Clear results</button>
+        </div>}
+      </div>
+    </div>
+    <dialog ref={optionsDialog} className="generator-dialog" aria-labelledby="generator-options-title">
+      <div className="panel-heading">
+        <h2 id="generator-options-title">Generator options</h2>
+        <button type="button" className="text-button" onClick={() => optionsDialog.current?.close()}>Done</button>
+      </div>
+      <div className="settings-stack">
         <NumberField label="Results per batch" value={count} min={1} max={20} onChange={setCount} />
         <Toggle checked={keepHistory} onChange={(value) => {
           setKeepHistory(value)
           if (!value) setHistory([])
-        }}>Keep session history<small>Up to five prior batches, held in this page’s memory.</small></Toggle>
-        <button className="primary-button" type="submit"><Icon name={latest ? 'refresh' : 'spark'} />
-          {latest ? 'Regenerate' : 'Generate'} {modes[mode].toLowerCase()}</button>
-        <p className="status-message" role="status">{status}</p>
-      </form>
-    </div>
+        }}>Keep session history<small>Up to five previous batches, cleared on reload</small></Toggle>
+        {mode === 'passphrase' && <>
+          <Toggle checked={phrase.capitalize} onChange={(value) => updatePhrase('capitalize', value)}>Capitalize words</Toggle>
+          <Toggle checked={phrase.number} onChange={(value) => updatePhrase('number', value)}>Include a number</Toggle>
+          <Toggle checked={phrase.symbol} onChange={(value) => updatePhrase('symbol', value)}>Include a symbol</Toggle>
+        </>}
+        {mode === 'password' && <>
+          <Toggle checked={password.excludeAmbiguous} onChange={(value) => updatePassword('excludeAmbiguous', value)}>
+            Exclude ambiguous characters<small>I, l, 1, O, 0</small>
+          </Toggle>
+          <Toggle checked={!!password.excludeSimilar} onChange={(value) => updatePassword('excludeSimilar', value)}>
+            Exclude similar-looking characters<small>Including B/8, S/5 and Z/2</small>
+          </Toggle>
+          <SecretField label="Extra characters" visible value={password.customCharacters ?? ''} maxLength={256}
+            onChange={(value) => updatePassword('customCharacters', value)}
+            hint="Turn off the other character types to use only these characters." />
+          <div className="field-grid">
+            <NumberField label="Minimum numbers" min={0} max={password.length} value={password.minimumNumbers ?? 0}
+              onChange={(value) => updatePassword('minimumNumbers', value)} />
+            <NumberField label="Minimum symbols" min={0} max={password.length} value={password.minimumSymbols ?? 0}
+              onChange={(value) => updatePassword('minimumSymbols', value)} />
+          </div>
+        </>}
+      </div>
+    </dialog>
+    <dialog ref={resultsDialog} className="generator-dialog" aria-labelledby="generator-results-title">
+      <div className="panel-heading">
+        <h2 id="generator-results-title">Results</h2>
+        <button type="button" className="text-button" onClick={() => resultsDialog.current?.close()}>Done</button>
+      </div>
+      {latest && <div className="results-list" key={latest.id}>
+        {latest.values.map((value, index) => <SecretResult key={index} value={value}
+          label={`${modes[latest.mode]} ${index + 1}`} visible={visible} />)}
+      </div>}
+      {history.length > 0 && <details className="history">
+        <summary>Session history ({history.length})</summary>
+        {history.map((batch) => <div className="history-batch" key={batch.id}>
+          {batch.values.map((value, index) => <SecretResult key={index} value={value}
+            label={`History batch ${batch.id}, ${modes[batch.mode]} ${index + 1}`} visible={visible} />)}
+        </div>)}
+      </details>}
+    </dialog>
   </section>
 }

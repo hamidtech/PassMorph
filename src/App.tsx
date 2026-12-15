@@ -34,12 +34,13 @@ function getInitialTheme(): Theme {
 
 function App({ pathname, staticMarkup = false }: { pathname: string; staticMarkup?: boolean }) {
   const route = getRoute(pathname)
+  const isHome = route?.path === '/'
   const [theme, setTheme] = useState(getInitialTheme)
   const [consent, setConsent] = useState(() => readPreference(ANALYTICS_PREFERENCE) === 'enabled')
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d1220' : '#f5f7fb')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#111815' : '#f6f6f1')
     savePreference(THEME_KEY, theme)
   }, [theme])
 
@@ -47,11 +48,11 @@ function App({ pathname, staticMarkup = false }: { pathname: string; staticMarku
     if (consent && route) return startAnalytics(route.path)
   }, [consent, route])
 
-  return <div className="app-shell">
+  return <div className={isHome ? 'app-shell home-shell' : 'app-shell'}>
     <a className="skip-link" href="#content">Skip to content</a>
     <header className="topbar">
       <a className="brand" href="/" aria-label="PassMorph home">
-        <span className="brand-mark"><Icon name="spark" /></span><span>pass<span>morph</span></span>
+        <span className="brand-mark"><Icon name="key" /></span><span>pass<span>morph</span></span>
       </a>
       <nav className="top-nav" aria-label="Main navigation">
         {routes.map(({ path, nav }) => <a key={path} className="nav-link"
@@ -65,14 +66,10 @@ function App({ pathname, staticMarkup = false }: { pathname: string; staticMarku
       </div>
     </header>
     <main id="content" tabIndex={-1}>
-      <section className={route?.path === '/' ? 'hero' : 'hero inner-hero'}>
-        <h1>{route?.path === '/' ? <>Password <span>generator</span></> : route?.title ?? notFound.title}</h1>
+      {isHome ? <h1>Password generator</h1> : <section className="hero inner-hero">
+        <h1>{route?.title ?? notFound.title}</h1>
         <p className="hero-copy">{route?.description ?? notFound.description}</p>
-        {route?.path === '/' && <div className="hero-proof">
-          <span><Icon name="shield" /> Runs in your browser</span>
-          <span><Icon name="check" /> Free and open source</span>
-        </div>}
-      </section>
+      </section>}
       {route && route.path !== '/security/' && route.path !== '/privacy/' && (
         <fieldset disabled={staticMarkup}>
           {route.path === '/' && <Generator />}
@@ -85,13 +82,15 @@ function App({ pathname, staticMarkup = false }: { pathname: string; staticMarku
       {!route && <div className="workspace information-card"><a className="secondary-button" href="/">Back to the generator</a></div>}
     </main>
     <footer className="footer">
-      <a className="brand footer-brand" href="/"><span className="brand-mark"><Icon name="spark" /></span><span>pass<span>morph</span></span></a>
-      <a href="https://github.com/hamidtech/PassMorph">Source on GitHub ↗</a>
-      {analyticsAvailable && <button type="button" className="secondary-button" aria-pressed={consent}
+      {isHome
+        ? <span className="home-privacy"><Icon name="shield" /> Runs in your browser</span>
+        : <a className="brand footer-brand" href="/"><span className="brand-mark"><Icon name="key" /></span><span>pass<span>morph</span></span></a>}
+      <a href="https://github.com/hamidtech/PassMorph">GitHub ↗</a>
+      {analyticsAvailable && <button type="button" className="secondary-button" aria-pressed={consent} aria-label="Optional analytics"
         onClick={() => {
           savePreference(ANALYTICS_PREFERENCE, consent ? 'disabled' : 'enabled')
           setConsent(!consent)
-        }}>Optional analytics</button>}
+        }}>Analytics</button>}
     </footer>
   </div>
 }

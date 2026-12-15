@@ -31,11 +31,14 @@ export function SecretField({ label, value, onChange, maxLength, hint, visible =
   </label>
 }
 
-export function SecretResult({ value, label, visible }: { value: string; label: string; visible: boolean }) {
+export function SecretResult({ value, label, visible, scrollable = false }: {
+  value: string; label: string; visible: boolean; scrollable?: boolean
+}) {
   const [feedback, setFeedback] = useState('')
   return <div className="secret-result">
     <div className="secret-actions">
-      <span className="password-value" dir="auto" aria-label={visible ? label : label + ' hidden'}>
+      <span className="password-value" dir="auto" tabIndex={scrollable ? 0 : undefined}
+        aria-label={visible ? label : label + ' hidden'}>
         {visible ? value : '••••••••••••'}
       </span>
       <button className="icon-button copy-button" type="button" title={`Copy ${label.toLowerCase()}`}
