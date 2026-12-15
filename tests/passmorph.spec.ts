@@ -205,6 +205,37 @@ test('supports keyboard navigation, persisted themes, and mobile layouts', async
   }
 })
 
+test('switches workbench views without reloading and paints the whole dark viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await open(page, '/analyzer/')
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  const surface = await page.evaluate(() => ({
+    root: getComputedStyle(document.documentElement).backgroundColor,
+    body: getComputedStyle(document.body).backgroundColor,
+    footer: Math.ceil(document.querySelector('footer')!.getBoundingClientRect().bottom),
+    viewport: window.innerHeight,
+  }))
+  expect(surface.root).toBe(surface.body)
+  expect(surface.footer).toBe(surface.viewport)
+
+  await page.getByLabel('Password', { exact: true }).fill('throwaway-test-value')
+  await nav.getByRole('link', { name: 'Pattern Lab' }).click()
+  await expect(page).toHaveURL(/\/pattern-lab\/$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Password Pattern Lab')
+  await expect(page.getByRole('main')).toBeFocused()
+  expect(await page.locator('.workbench-view').evaluate((view) => getComputedStyle(view).animationName)).toBe('none')
+  await page.goBack()
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
+  await expect(nav.getByRole('link', { name: 'Analyzer' })).toHaveAttribute('aria-current', 'page')
+  await page.goForward()
+  await expect(page).toHaveTitle(/Pattern Lab/)
+  await nav.getByRole('link', { name: 'Privacy' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy and browser verification')
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
+})
+
 for (const theme of ['light', 'dark'] as const) {
   test(`has no automated WCAG A/AA violations in ${theme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
