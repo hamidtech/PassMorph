@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -16,25 +17,24 @@ concurrency:
 
 jobs:
   validate:
-    name: Typecheck, test, and build
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Run tests
-        run: npm test
-
-      - name: Build production assets
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build and test with an isolated analytics stub
         run: npm run build
+        env:
+          VITE_GA_MEASUREMENT_ID: G-PMTEST123
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Build the default configuration
+        run: npm run build
+      - name: Validate Cloudflare Static Assets packaging
+        run: npx wrangler deploy --env="" --dry-run

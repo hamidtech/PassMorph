@@ -1,3 +1,5 @@
+import { secureRandomInt, shuffleSecurely } from './random'
+
 export interface PasswordOptions {
   length: number
   lowercase: boolean
@@ -5,79 +7,68 @@ export interface PasswordOptions {
   numbers: boolean
   symbols: boolean
   excludeAmbiguous: boolean
+  excludeSimilar?: boolean
+  customCharacters?: string
+  minimumNumbers?: number
+  minimumSymbols?: number
 }
 
-const CHARACTER_GROUPS = {
+export const CHARACTER_GROUPS = {
   lowercase: 'abcdefghijklmnopqrstuvwxyz',
   uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
   numbers: '0123456789',
   symbols: '!@#$%^&*()-_=+[]{}:,.?',
-} satisfies Record<string, string>
+}
 
 const AMBIGUOUS_CHARACTERS = new Set('Il1O0')
-
-function secureRandomInt(maxExclusive: number): number {
-  if (!Number.isInteger(maxExclusive) || maxExclusive < 1 || maxExclusive > 256) {
-    throw new RangeError('Random selection range must be between 1 and 256.')
-  }
-
-  if (!globalThis.crypto?.getRandomValues) {
-    throw new Error('A secure browser context with Web Crypto is required.')
-  }
-
-  const ceiling = 256 - (256 % maxExclusive)
-  const bytes = new Uint8Array(1)
-
-  do {
-    globalThis.crypto.getRandomValues(bytes)
-  } while (bytes[0] >= ceiling)
-
-  return bytes[0] % maxExclusive
-}
-
-function shuffleSecurely(characters: string[]): void {
-  for (let index = characters.length - 1; index > 0; index -= 1) {
-    const swapIndex = secureRandomInt(index + 1)
-    ;[characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]]
-  }
-}
+const SIMILAR_CHARACTERS = new Set('iIjlL1|oO0B8S5Z2')
+const isNumber = (character: string) => /^[0-9]$/u.test(character)
+const isSymbol = (character: string) => /^[\p{P}\p{S}]$/u.test(character)
 
 export function generatePassword(options: PasswordOptions): string {
   if (!Number.isInteger(options.length) || options.length < 4 || options.length > 128) {
     throw new RangeError('Password length must be between 4 and 128 characters.')
   }
 
-  const selectedGroups = (
-    ['lowercase', 'uppercase', 'numbers', 'symbols'] as const
-  )
+  const filter = (characters: string) => [...new Set(characters)].filter((character) =>
+    !(options.excludeAmbiguous && AMBIGUOUS_CHARACTERS.has(character)) &&
+    !(options.excludeSimilar && SIMILAR_CHARACTERS.has(character)),)
+  const custom = options.customCharacters ?? ''
+  if ([...custom].length > 256 || /[\p{C}\p{Z}]/u.test(custom)) {
+    throw new RangeError('Custom characters must be visible and limited to 256 characters.')
+  }
+
+  const categories = (['lowercase', 'uppercase', 'numbers', 'symbols'] as const)
     .filter((group) => options[group])
-    .map((group) => CHARACTER_GROUPS[group])
+    .map((group) => ({ group, characters: filter(CHARACTER_GROUPS[group]) }))
+  const pool = [...new Set([...categories.flatMap(({ characters }) => characters), ...filter(custom)])]
+  if (!pool.length) throw new Error('Select at least one character type.')
+  if (pool.length < 2) throw new Error('Choose at least two distinct usable characters.')
 
-  if (selectedGroups.length === 0) {
-    throw new Error('Select at least one character type.')
+  const minimumNumbers = options.minimumNumbers ?? 0
+  const minimumSymbols = options.minimumSymbols ?? 0
+  if ([minimumNumbers, minimumSymbols].some((minimum) =>
+    !Number.isInteger(minimum) || minimum < 0 || minimum > options.length)) {
+    throw new RangeError('Each minimum must be between zero and the password length.')
   }
 
-  if (options.length < selectedGroups.length) {
-    throw new RangeError('Password length is too short for the selected character types.')
-  }
-
-  const usableGroups = selectedGroups.map((group) =>
-    options.excludeAmbiguous
-      ? [...group].filter((character) => !AMBIGUOUS_CHARACTERS.has(character)).join('')
-      : group,
+  const required = categories.filter(({ group }) => group === 'lowercase' || group === 'uppercase')
+    .map(({ characters }) => ({ characters, count: 1 }))
+  required.push(
+    { characters: pool.filter(isNumber), count: Math.max(Number(options.numbers), minimumNumbers) },
+    { characters: pool.filter(isSymbol), count: Math.max(Number(options.symbols), minimumSymbols) },
   )
-
-  if (usableGroups.some((group) => group.length === 0)) {
-    throw new Error('The selected character types have no usable characters.')
+  if (required.some(({ characters, count }) => count && !characters.length)) {
+    throw new Error('Add usable numbers or symbols to meet the selected minimums.')
+  }
+  const requiredLength = required.reduce((total, { count }) => total + count, 0)
+  if (requiredLength > options.length) {
+    throw new RangeError('Password length is too short for the selected minimums.')
   }
 
-  const allCharacters = usableGroups.join('')
-  const result = usableGroups.map((group) => group[secureRandomInt(group.length)])
-
-  while (result.length < options.length) {
-    result.push(allCharacters[secureRandomInt(allCharacters.length)])
-  }
-
+  const result = required.flatMap(({ characters, count }) =>
+    Array.from({ length: count }, () => characters[secureRandomInt(characters.length)]))
+  while (result.length < options.length) result.push(pool[secureRandomInt(pool.length)])
   shuffleSecurely(result)
   return result.join('')
 }

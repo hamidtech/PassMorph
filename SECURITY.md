@@ -1,28 +1,9 @@
-# Security Policy
+# Security
 
-## Scope
+PassMorph serves static files. Passwords and user-entered data are processed locally. Random generation uses Web Crypto with rejection sampling. The application puts no user input into URLs, analytics, error messages, or persistent browser storage.
 
-PassMorph is a browser-based password utility. Its security model depends on keeping passwords and user-entered source strings on the user's device.
+The tool document has a restrictive Content Security Policy with no network connections from the application document and no third-party scripts. Worker source and dictionaries are same-origin assets. An optional analytics tag runs in a sandboxed frame with no same-origin permission. Cloudflare injection features, such as Cloudflare Web Analytics or Zaraz, must stay off for this hostname to preserve the documented behavior.
 
-## Supported versions
+A browser extension, clipboard manager, or compromised device can still observe what is visible on the device. PassMorph is not a password manager. A strength estimate is not an assurance that a password is secure. Known inputs and predictable transformations are scored conservatively.
 
-The latest version on the default branch is the development baseline. Until the first tagged release, there is no separate supported-version matrix.
-
-## Reporting a vulnerability
-
-Please do not publish exploitable details in a public issue. Contact the maintainer privately through the security reporting option on the GitHub repository. Include affected version or commit, reproduction steps, impact, and any suggested mitigation. Do not include real passwords, tokens, or personal secrets in a report.
-
-## Security requirements
-
-- Use Web Crypto API for random password generation; never use Math.random for secrets.
-- Use unbiased random selection when mapping random bytes to character sets.
-- Never transmit passwords or source patterns to a server or third party.
-- Never persist secrets in browser storage, cookies, URLs, telemetry, logs, or error reports.
-- Do not add third-party scripts, fonts, analytics, or SDKs without reviewing their data collection and supply-chain implications.
-- Keep dependencies minimal and update them deliberately.
-- Deploy over HTTPS and keep deployment credentials in GitHub Actions secrets.
-- Keep security-sensitive core logic isolated and covered by automated tests.
-
-## Disclosure
-
-PassMorph has not yet undergone an independent penetration test or formal cryptographic audit. A passing automated test suite does not establish that the application is secure for every threat model.
+Report vulnerabilities through GitHub's private vulnerability reporting when available. Otherwise open a minimal issue asking for a private contact channel. Do not include real passwords, personal information, or sensitive reproduction details in a public report.
