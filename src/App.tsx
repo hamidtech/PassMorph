@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { generatePassword, type PasswordOptions } from './lib/password'
 
 type Theme = 'light' | 'dark'
@@ -15,8 +15,12 @@ const DEFAULT_OPTIONS: PasswordOptions = {
 }
 
 function getInitialTheme(): Theme {
-  const saved = window.localStorage.getItem(THEME_KEY)
-  if (saved === 'light' || saved === 'dark') return saved
+  try {
+    const saved = window.localStorage.getItem(THEME_KEY)
+    if (saved === 'light' || saved === 'dark') return saved
+  } catch {
+    // Storage may be unavailable; fall back to the operating-system preference.
+  }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
@@ -47,9 +51,17 @@ function App() {
   const [message, setMessage] = useState('Generated locally in your browser.')
   const [copied, setCopied] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
-    window.localStorage.setItem(THEME_KEY, theme)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      'content',
+      theme === 'dark' ? '#0d1220' : '#f5f7fb',
+    )
+    try {
+      window.localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // Theme selection still works for this session when storage is unavailable.
+    }
   }, [theme])
 
   function updateOption<K extends keyof PasswordOptions>(key: K, value: PasswordOptions[K]) {
@@ -154,7 +166,11 @@ function App() {
                 <label className="option-row"><span><b>Numbers</b><small>0–9</small></span><input type="checkbox" checked={options.numbers} onChange={(event) => updateOption('numbers', event.target.checked)} /><i /></label>
                 <label className="option-row"><span><b>Symbols</b><small>! @ # $ % &amp;</small></span><input type="checkbox" checked={options.symbols} onChange={(event) => updateOption('symbols', event.target.checked)} /><i /></label>
               </div>
-              <label className="ambiguous-option"><input type="checkbox" checked={options.excludeAmbiguous} onChange={(event) => updateOption('excludeAmbiguous', event.target.checked)} /><span><b>Exclude ambiguous characters</b><small>Remove I, l, 1, O and 0</small></span></label>
+              <label className="ambiguous-option">
+                <input type="checkbox" checked={options.excludeAmbiguous} onChange={(event) => updateOption('excludeAmbiguous', event.target.checked)} />
+                <span className="checkbox-visual" aria-hidden="true" />
+                <span className="ambiguous-copy"><b>Exclude ambiguous characters</b><small>Remove I, l, 1, O and 0</small></span>
+              </label>
               <button className="primary-button" type="button" onClick={handleGenerate}><Icon name="spark" /> Generate password</button>
               <p className="status-message" role="status">{message}</p>
             </div>
