@@ -3,6 +3,7 @@ import { generatePassword, type PasswordOptions } from '../lib/password'
 import { generatePassphrase, generatePin, type PassphraseOptions } from '../lib/passphrase'
 import { uniqueSuggestions } from '../lib/random'
 import { track } from '../lib/analytics'
+import { Icon } from './Icon'
 import { NumberField, SecretField, SecretResult, Toggle } from './Controls'
 
 const defaultPassword: PasswordOptions = {
@@ -33,6 +34,8 @@ export function Generator() {
   const optionsDialog = useRef<HTMLDialogElement>(null)
   const resultsDialog = useRef<HTMLDialogElement>(null)
   const firstResult = latest?.values[0]
+  const resultsLabel = history.length ? 'Results & history'
+    : latest && latest.values.length > 1 ? `All ${latest.values.length} results` : 'Result options'
 
   function updatePassword<K extends keyof PasswordOptions>(key: K, value: PasswordOptions[K]) {
     setPassword((current) => ({ ...current, [key]: value }))
@@ -125,7 +128,12 @@ export function Generator() {
         <h2>Result</h2>
         {latest && firstResult !== undefined
           ? <SecretResult key={latest.id} value={firstResult} label={`${modes[latest.mode]} 1`}
-              visible={visible} scrollable />
+              visible={visible} scrollable actions={
+                <button type="button" className="icon-button compact-result-menu"
+                  aria-label={resultsLabel} onClick={() => resultsDialog.current?.showModal()}>
+                  <Icon name="more" />
+                </button>
+              } />
           : <p className="empty-state">Your result will appear here</p>}
         {(latest || history.length > 0) && <div className="output-footer">
           {latest && <button type="button" className="text-button" onClick={() => setVisible(!visible)}>
@@ -133,7 +141,7 @@ export function Generator() {
           </button>}
           {latest && (latest.values.length > 1 || history.length > 0) &&
             <button type="button" className="text-button" onClick={() => resultsDialog.current?.showModal()}>
-              {history.length ? 'Results & history' : `All ${latest.values.length} results`}
+              {resultsLabel}
             </button>}
           <button type="button" className="text-button" onClick={clear}>Clear results</button>
         </div>}
@@ -178,6 +186,15 @@ export function Generator() {
       <div className="panel-heading">
         <h2 id="generator-results-title">Results</h2>
         <button type="button" className="text-button" onClick={() => resultsDialog.current?.close()}>Done</button>
+      </div>
+      <div className="compact-result-actions">
+        <button type="button" className="text-button" onClick={() => setVisible(!visible)}>
+          {visible ? 'Hide results' : 'Show results'}
+        </button>
+        <button type="button" className="text-button" onClick={() => {
+          resultsDialog.current?.close()
+          clear()
+        }}>Clear results</button>
       </div>
       {latest && <div className="results-list" key={latest.id}>
         {latest.values.map((value, index) => <SecretResult key={index} value={value}

@@ -31,8 +31,8 @@ export function SecretField({ label, value, onChange, maxLength, hint, visible =
   </label>
 }
 
-export function SecretResult({ value, label, visible, scrollable = false }: {
-  value: string; label: string; visible: boolean; scrollable?: boolean
+export function SecretResult({ value, label, visible, scrollable = false, actions }: {
+  value: string; label: string; visible: boolean; scrollable?: boolean; actions?: ReactNode
 }) {
   const [feedback, setFeedback] = useState('')
   return <div className="secret-result">
@@ -50,6 +50,7 @@ export function SecretResult({ value, label, visible, scrollable = false }: {
             setFeedback('Clipboard unavailable. Show the result and copy it manually.')
           }
         }}><Icon name="copy" /></button>
+      {actions}
     </div>
     {feedback && <small role="status">{feedback}</small>}
   </div>
