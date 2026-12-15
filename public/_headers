@@ -1,0 +1,11 @@
+/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: microphone=(), camera=(), geolocation=(), clipboard-read=(), clipboard-write=(self)
+  X-Frame-Options: DENY
+
+/analytics-frame/
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+  X-Robots-Tag: noindex
+  Content-Security-Policy: sandbox allow-scripts; frame-ancestors 'self'

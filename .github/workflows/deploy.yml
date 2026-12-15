@@ -1,0 +1,52 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        required: true
+        default: preview
+        options: [preview, production]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-passmorph-${{ inputs.target || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' && inputs.target == 'preview'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target || 'production' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run build
+        env:
+          PASSMORPH_PREVIEW: ${{ inputs.target == 'preview' && '1' || '0' }}
+          VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
+          VITE_GOOGLE_SITE_VERIFICATION: ${{ vars.VITE_GOOGLE_SITE_VERIFICATION }}
+      - name: Deploy static assets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: ${{ inputs.target == 'preview' && 'deploy --env preview' || 'deploy' }}
+      - name: Verify HTTPS routes
+        run: bash scripts/smoke-check.sh "$DEPLOY_URL"
+        env:
+          DEPLOY_URL: ${{ inputs.target == 'preview' && vars.PASSMORPH_PREVIEW_URL || 'https://passmorph.hamidshelf.com' }}
