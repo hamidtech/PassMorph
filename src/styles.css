@@ -338,3 +338,8 @@ legend { padding: 0 0 8px; font-size: .9rem; font-weight: 650; }
     clip-path: inset(50%);
   }
 }
+
+@media (max-width: 360px) {
+  .home-shell .top-nav { gap: 3px; }
+  .home-shell .nav-link { font-size: .67rem; font-weight: 600; white-space: nowrap; }
+}
