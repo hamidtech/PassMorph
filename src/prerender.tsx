@@ -1,7 +1,12 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { renderToString } from 'react-dom/server'
 import App from './App'
 import { notFound, ORIGIN, routes } from './routes'
+
+await Promise.all([
+  copyFile('LICENSE', 'dist/LICENSE.txt'),
+  copyFile('NOTICE', 'dist/NOTICE.txt'),
+])
 
 const template = await readFile('dist/index.html', 'utf8')
 const staged = process.env.PASSMORPH_PREVIEW === '1'

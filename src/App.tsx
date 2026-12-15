@@ -87,7 +87,7 @@ function App({ pathname, staticMarkup = false }: { pathname: string; staticMarku
     <a className="skip-link" href="#content">Skip to content</a>
     <header className="topbar">
       <a className="brand" href="/" aria-label="PassMorph home">
-        <span className="brand-mark"><Icon name="key" /></span><span>pass<span>morph</span></span>
+        <img className="brand-mark" src="/favicon.svg" width={36} height={36} alt="" /><span>pass<span>morph</span></span>
       </a>
       <nav className="top-nav" aria-label="Main navigation">
         {routes.map(({ path, nav }) => <a key={path} className="nav-link"

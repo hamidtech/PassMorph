@@ -43,5 +43,7 @@ export function PrivacyPage() {
     </ol>
     <h2>Optional analytics</h2>
     <p>When configured and enabled by you, Google Analytics can receive the page path and a fixed feature event such as <code>generate_password</code>. The tag runs in a sandboxed frame without access to the form or application page. Google can see ordinary connection metadata such as IP address and browser information. Use the footer to change your choice.</p>
+    <h2>Project and license</h2>
+    <p>Hamid Jamali created PassMorph and released it under Apache 2.0. See the <a href="/NOTICE.txt">attribution notice</a> and <a href="/LICENSE.txt">license</a>.</p>
   </article>
 }

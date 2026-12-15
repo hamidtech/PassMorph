@@ -45,4 +45,4 @@ The Pattern Lab combines at most two rules per candidate, with a bounded candida
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 
-PassMorph is distributed under the [Apache License 2.0](LICENSE).
+PassMorph was created by **Hamid Jamali**. It is available under the [Apache License 2.0](LICENSE), which allows use, modification, and redistribution, including commercial use. When redistributing the project or derivatives, retain the applicable attribution from [NOTICE](NOTICE) and follow Section 4 of the license.
